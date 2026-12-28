@@ -73,6 +73,35 @@ def _f(v) -> float | None:
         return None
 
 
+# 2026-12-28: aT는 품종마다 묶음이 달라서(쌀 10kg·20kg, 고등어 1마리·1손) 그대로 평균 내면 틀린 값이 나왔음.
+# 행마다 먼저 같은 단위(개수는 1개, 무게는 100g, 쌀만 20kg)로 바꾼 뒤 평균을 냄.
+PRICE_FIELDS = ("exmn_dd_prc", "dd1_bfr_prc", "ww1_bfr_prc", "mm1_bfr_prc", "yy1_bfr_prc")
+COUNT_UNITS = {"개": ("개", 1), "포기": ("포기", 1), "마리": ("마리", 1), "손": ("마리", 2)}  # 1손 = 2마리
+RICE_GRAMS = 20000  # 쌀은 100g 값이 어색해서 20kg 그대로
+# 한 품목에 값이 크게 다른 품종이 섞이면 주로 사는 쪽만 씀(vrty_nm 앞부분 일치). 그날 그 품종이 없으면 전체 평균.
+VARIETY = {"오이": "다다기", "파": "대파", "고춧가루": "국산", "갈치": "국산", "고등어": "국산", "쌀": "20kg"}
+
+
+def _per_unit(name: str, size: str, unit: str) -> tuple[float, str]:
+    """(원본 가격에 곱할 배수, 바꾼 단위)."""
+    n = _f(size) or 1
+    if unit in ("g", "kg"):
+        grams = n * (1000 if unit == "kg" else 1)
+        if name == "쌀":
+            return RICE_GRAMS / grams, "20kg"
+        return 100 / grams, "100g"
+    if unit in COUNT_UNITS:
+        label, each = COUNT_UNITS[unit]
+        return 1 / (n * each), label
+    return 1, f"{size if size != '1' else ''}{unit}"
+
+
+def _normalize(name: str, row: dict) -> dict:
+    factor, unit = _per_unit(name, row.get("unit_sz") or "1", row.get("unit") or "")
+    prices = {f: _f(row.get(f)) * factor for f in PRICE_FIELDS if _f(row.get(f))}
+    return {**row, **prices, "_unit": unit}
+
+
 def _fetch_all() -> list[dict]:
     base = config.get_key("AT_PRICE_RECENT_BASE_URL")
     rows, page = [], 1
@@ -96,7 +125,12 @@ def _collect(rows: list[dict]) -> dict[str, dict]:
         if r.get("se_cd") == "01" and _f(r.get("exmn_dd_prc")):
             by_name.setdefault(r["item_nm"], []).append(r)
     out: dict[str, dict] = {}
-    for name, sel in by_name.items():
+    for name, rows_of in by_name.items():
+        prefix = VARIETY.get(name)
+        picked = [r for r in rows_of if prefix and (r.get("vrty_nm") or "").startswith(prefix)]
+        sel = [_normalize(name, r) for r in (picked or rows_of)]
+        unit = sel[0]["_unit"]
+        sel = [r for r in sel if r["_unit"] == unit]
 
         def avg(field: str, sel=sel) -> float | None:
             vals = [_f(r.get(field)) for r in sel]
@@ -112,16 +146,15 @@ def _collect(rows: list[dict]) -> dict[str, dict]:
                 return None
             return avg("exmn_dd_prc") * (sum(v for _, v in pairs) / sum(n for n, _ in pairs))
 
-        unit = sel[0].get("unit") or ""
-        size = sel[0].get("unit_sz") or "1"
         out[name] = {
+            "variety": prefix if picked else None,
             "day": datetime.strptime(sel[0]["exmn_ymd"], "%Y%m%d").date(),
             "now": avg("exmn_dd_prc"),
             "d1": adjusted("dd1_bfr_prc"),
             "w1": adjusted("ww1_bfr_prc"),
             "m1": adjusted("mm1_bfr_prc"),
             "y1": adjusted("yy1_bfr_prc"),
-            "unit": f"{size if size != '1' else ''}{unit}",
+            "unit": unit,
             "category": NAME_CATEGORY.get(name, CATEGORY.get(sel[0].get("ctgry_nm"), "기타")),
         }
     return out
@@ -149,7 +182,8 @@ def _catalog(data: dict[str, dict], month: int, day) -> list[dict]:
         row = {
             "name": ALIAS.get(name, name),
             "category": c["category"],
-            "sub": _sub(c["unit"]),
+            # "1개당", "100g당", "1개당 · 다다기" — 가격 옆에서 단위가 바로 보이게(2026-12-28)
+            "sub": f"{_sub(c['unit'])}당" + (f" · {c['variety']}" if c.get("variety") and c["variety"] != c["unit"] else ""),
             "price": round(now),
             "week_ago": round(w1) if w1 else None,
             "pct": pct,

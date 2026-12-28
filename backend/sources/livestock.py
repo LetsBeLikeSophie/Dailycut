@@ -136,7 +136,7 @@ def catalog_rows() -> list[dict]:
             "name": r["label"],
             "label": r["label"],
             "category": "정육",
-            "sub": r.get("sub") or "100g",
+            "sub": f"{r.get('sub') or '100g'}당",  # 2026-12-28: aT 품목 행과 같은 표기
             "price": d["price"],
             "week_ago": d.get("week"),
             "pct": d.get("week_pct"),
