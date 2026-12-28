@@ -99,13 +99,23 @@ class _CultureCalendarState extends State<CultureCalendar> {
   }
 
   void _goNext() {
-    if (_hasNext) setState(() => _month = DateTime(_month.year, _month.month + 1));
+    if (_hasNext) _showMonth(DateTime(_month.year, _month.month + 1));
   }
 
   void _goPrev() {
     final now = DateTime.now();
     final isThisMonth = _month.year == now.year && _month.month == now.month;
-    if (!isThisMonth) setState(() => _month = DateTime(_month.year, _month.month - 1)); // 지난 달은 끝난 행사라 데이터가 없어 이번 달까지만
+    if (!isThisMonth) _showMonth(DateTime(_month.year, _month.month - 1)); // 지난 달은 끝난 행사라 데이터가 없어 이번 달까지만
+  }
+
+  /// 2026-12-28: 달만 바꾸고 고른 날짜를 그대로 둬서 1월 달력 아래에 12월 목록이 남았음 → 이번 달이면 오늘, 아니면 1일을 고름
+  void _showMonth(DateTime m) {
+    final now = DateTime.now();
+    setState(() {
+      _month = m;
+      _selected = m.year == now.year && m.month == now.month ? DateTime(now.year, now.month, now.day) : m;
+      _showAll = false;
+    });
   }
 
   /// 이 달에 걸치는(지금 칩 기준) 행사 수
@@ -239,7 +249,10 @@ class _CultureCalendarState extends State<CultureCalendar> {
   }
 
   Widget _cell(int day, int days, DateTime today) {
-    if (day < 1 || day > days) return const SizedBox(height: 52);
+    // 큰 글자에서 날짜가 동그라미 밖으로 삐져나가지 않게 칸도 같이 키움(폭은 7칸이라 42까지만)
+    final height = textScaled(context, 52).clamp(52.0, 68.0);
+    final circle = textScaled(context, 30).clamp(30.0, 42.0);
+    if (day < 1 || day > days) return SizedBox(height: height);
     final d = DateTime(_month.year, _month.month, day);
     final evs = _on(d);
     final selected = d == _selected;
@@ -254,13 +267,13 @@ class _CultureCalendarState extends State<CultureCalendar> {
       }),
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        height: 52,
+        height: height,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 30,
-              height: 30,
+              width: circle,
+              height: circle,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
@@ -366,7 +379,7 @@ class _EventSheet extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(width: 56, child: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.inkSoft))),
+                    SizedBox(width: textScaled(context, 56), child: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.inkSoft))),
                     Expanded(child: SelectableText(value, style: const TextStyle(fontSize: 16, height: 1.5))),
                   ],
                 ),

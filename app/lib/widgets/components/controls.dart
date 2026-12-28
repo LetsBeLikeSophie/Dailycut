@@ -279,7 +279,7 @@ class ActionButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[Icon(icon, size: 18, color: fg), const SizedBox(width: 8)],
-            Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg)),
+            Flexible(child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg))),
           ],
         ),
       ),

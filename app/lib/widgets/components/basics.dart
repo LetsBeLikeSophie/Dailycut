@@ -59,3 +59,7 @@ String changeLabel(String change, {num? pct}) {
   if (pct == null) return arrow;
   return '$arrow ${pct.abs() == pct.abs().roundToDouble() ? pct.abs().round() : pct.abs()}%';
 }
+
+/// 글자를 담는 고정 폭·높이는 폰의 글자 크기 설정만큼 같이 키움. 2026-12-28: 40처럼 숫자로 박아 둔 칸은
+/// 글자를 1.5배만 키워도 "오/늘"처럼 세로로 쪼개졌음. [fontSize]는 그 칸에 들어가는 대표 글자 크기.
+double textScaled(BuildContext context, double size, {double fontSize = 13}) => size * MediaQuery.textScalerOf(context).scale(fontSize) / fontSize;

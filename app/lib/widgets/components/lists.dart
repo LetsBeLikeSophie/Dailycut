@@ -233,17 +233,19 @@ class ListLine extends StatelessWidget {
               ],
             ),
           ),
-          if (middle != null) ...[const SizedBox(width: 12), middle!],
+          // 글자를 많이 키우면 작은 추이선을 빼서 이름 칸을 넓힘("브로/콜리"처럼 쪼개지던 것, 2026-12-28)
+          if (middle != null && !(middle is MiniSpark && MediaQuery.textScalerOf(context).scale(16) > 21)) ...[const SizedBox(width: 12), middle!],
           if (value != null) ...[
             const SizedBox(width: 12),
             ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 72, maxWidth: 150), // 값이 길어도 이름 칸이 눌리지 않게(2026-10-13)
+              // 값이 길어도 이름 칸이 눌리지 않게(2026-10-13). 큰 글자에서는 조금 더 넓히고 두 줄까지 허용(2026-12-28: 금액이 …로 잘리지 않게)
+              constraints: BoxConstraints(minWidth: 72, maxWidth: textScaled(context, 150, fontSize: 16).clamp(150, 190)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
                     value!,
-                    maxLines: 1,
+                    maxLines: MediaQuery.textScalerOf(context).scale(16) > 19 ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
                     style: TextStyle(

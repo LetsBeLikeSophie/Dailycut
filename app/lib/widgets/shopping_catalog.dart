@@ -304,7 +304,7 @@ class _ProduceSheet extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(width: 78, child: Text(r[0], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.5))),
+                    SizedBox(width: textScaled(context, 78), child: Text(r[0], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.5))),
                     Expanded(child: Text(r[1], style: const TextStyle(fontSize: 16, height: 1.5))),
                   ],
                 ),
@@ -321,7 +321,8 @@ class _ProduceSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                // 큰 글자에서는 "28kca/l"처럼 쪼개지지 않고 칸에 맞게 줄어듦
+                FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
                 const SizedBox(height: 2),
                 Text(label, style: const TextStyle(fontSize: 11, color: AppColors.inkSoft)),
               ],
@@ -523,7 +524,7 @@ void _showPhotoInfo(BuildContext context, Map<String, dynamic> image) {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(width: 64, child: Text(k, style: const TextStyle(fontSize: 13, color: AppColors.inkSoft))),
+              SizedBox(width: textScaled(context, 64), child: Text(k, style: const TextStyle(fontSize: 13, color: AppColors.inkSoft))),
               Expanded(
                 child: Text(v, style: TextStyle(fontSize: 13, height: 1.4, decoration: url == null ? null : TextDecoration.underline)),
               ),

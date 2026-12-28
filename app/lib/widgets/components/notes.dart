@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../analytics.dart';
 import '../../theme.dart';
+import 'controls.dart';
 import 'hero.dart';
 
 /// 받는 중 표시(작은 원 + 문구). 목록 자리에서 쓰는 공용 모양.
@@ -200,4 +201,62 @@ class SourceLink extends StatelessWidget {
           child: Text(label, style: TextStyle(fontSize: size, color: AppColors.ink, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, decoration: TextDecoration.underline, height: 1.4)),
         ),
       );
+}
+
+/// 탭 화면을 못 불러왔을 때. 2026-12-28: 예전엔 `SocketException…` 같은 개발용 문구가 그대로 보였고 다시 시도할 방법이 없어서,
+/// 인터넷이 돌아와도 앱을 껐다 켜야 했음 → 안내와 "다시 시도" 버튼을 두고, 앱으로 돌아오거나 그 탭을 다시 열면 스스로 한 번 더 받음.
+class LoadError extends StatefulWidget {
+  const LoadError({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  State<LoadError> createState() => _LoadErrorState();
+}
+
+class _LoadErrorState extends State<LoadError> {
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(onResume: () => widget.onRetry());
+  bool? _active; // 지금 앞에 보이는 탭인지(main.dart의 TickerMode)
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle; // late 필드라 한 번 건드려야 듣기 시작함
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final active = TickerMode.valuesOf(context).enabled;
+    if (_active == false && active) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onRetry();
+      });
+    }
+    _active = active;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          children: [
+            const Text('불러오지 못했어요', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            const Text('인터넷 연결을 확인하거나 잠시 뒤에 다시 시도해 주세요.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.inkSoft, height: 1.5)),
+            const SizedBox(height: 20),
+            ActionButton(label: '다시 시도', expand: false, onTap: widget.onRetry),
+          ],
+        ),
+      ),
+    );
+  }
 }

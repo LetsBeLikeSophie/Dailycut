@@ -12,6 +12,7 @@ from __future__ import annotations
 import math
 
 import requests
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 
 import config
@@ -369,14 +370,30 @@ def fetch(code: str, sgg: str | None = None) -> dict:
     nx, ny = geo.to_grid(region["lat"], region["lon"])
     land_reg, temp_reg = geo.mid_regions(region["lat"], region["lon"])
 
-    ncst = _ncst(now, nx, ny)
+    # 2026-12-28: 외부 호출 16번을 차례로 기다려 처음 고른 지역은 8~30초 걸렸음(서버에서 잰 값 8.3초) → 한꺼번에 보내고
+    # 아래에서 결과만 차례로 꺼냄. 실패 처리는 꺼내는 자리의 try가 그대로 맡음.
+    yesterday = (today - timedelta(days=1)).strftime("%Y%m%d")
+    after_2am = now - timedelta(minutes=20) >= now.replace(hour=2, minute=0, second=0, microsecond=0)
+    wanted = [today + timedelta(days=i) for i in range(0, 7)]  # 오늘 포함 7일(시간대별과 같은 "오늘"부터)
     base_date, base_time = _latest_base(now)
-    latest = _short(base_date, base_time, nx, ny)
+    pool = ThreadPoolExecutor(max_workers=8)
+    f_ncst = pool.submit(_ncst, now, nx, ny)
+    f_latest = pool.submit(_short, base_date, base_time, nx, ny)
     # 오늘 최저/최고는 02시 발표분에만 들어 있음(02시 20분 전이면 어제 23시 발표분)
-    if now - timedelta(minutes=20) >= now.replace(hour=2, minute=0, second=0, microsecond=0):
-        daily_src = _short(today.strftime("%Y%m%d"), "0200", nx, ny)
-    else:
-        daily_src = _short((today - timedelta(days=1)).strftime("%Y%m%d"), "2300", nx, ny)
+    f_daily = pool.submit(_short, today.strftime("%Y%m%d"), "0200", nx, ny) if after_2am else pool.submit(_short, yesterday, "2300", nx, ny)
+    # 오늘 0~2시는 어제 23시 발표분에만 있어서(02시 20분 이후에는 02시 발표분에 없음) 따로 받음
+    f_prev = pool.submit(_short, yesterday, "2300", nx, ny) if after_2am else None
+    f_mid = pool.submit(_mid, now, wanted, land_reg, temp_reg)
+    f_air = pool.submit(_air, region)
+    f_life = [pool.submit(fn, now, region) for fn in (_uv, _sun, _pollen)]
+    f_term = pool.submit(_next_term, today)
+    f_holiday = pool.submit(_next_holiday, today)
+    f_warning = pool.submit(_warning, now, region)
+    pool.shutdown(wait=False)
+
+    ncst = f_ncst.result()
+    latest = f_latest.result()
+    daily_src = f_daily.result()
     merged = {k: {**daily_src.get(k, {}), **latest.get(k, {})} for k in set(daily_src) | set(latest)}
     daily = _daily(merged, [today + timedelta(days=i) for i in range(4)])  # 단기예보는 글피(+3일)까지 줌
 
@@ -396,11 +413,10 @@ def fetch(code: str, sgg: str | None = None) -> dict:
     }
 
     # 시간대별: 오늘 0시 ~ 모레 0시(1시간 간격 49칸). 지난 시각은 예보값, "지금"은 실황 기온.
-    # 오늘 0~2시는 어제 23시 발표분에만 있어서(02시 20분 이후에는 02시 발표분에 없음) 따로 받음.
     prev: dict = {}
-    if now - timedelta(minutes=20) >= now.replace(hour=2, minute=0, second=0, microsecond=0):
+    if f_prev:
         try:
-            prev = _short((today - timedelta(days=1)).strftime("%Y%m%d"), "2300", nx, ny)
+            prev = f_prev.result()
         except Exception:
             prev = {}
     allv: dict = {}
@@ -429,10 +445,12 @@ def fetch(code: str, sgg: str | None = None) -> dict:
             }
         )
 
-    wanted = [today + timedelta(days=i) for i in range(0, 7)]  # 오늘 포함 7일(시간대별과 같은 "오늘"부터)
+    # 2026-12-28: 새벽에 지나간 눈(60%) 때문에 맑은 낮에도 "우산을 챙기세요"가 나왔음 → 오늘의 강수확률은 지금부터 남은 시간만 봄
+    rest_pop = max((h["pop"] for h in hourly if h["date"] == today.isoformat() and not h["is_past"]), default=daily.get(today, {}).get("pop", 0))
+
     by_day = dict(daily)
     try:
-        by_day.update(_mid(now, wanted, land_reg, temp_reg))
+        by_day.update(f_mid.result())
     except Exception:
         pass  # 중기예보가 안 와도 단기 구간은 보여줌
     weekly = []
@@ -448,7 +466,7 @@ def fetch(code: str, sgg: str | None = None) -> dict:
                 "high": row["high"] if row else None,
                 "low": row["low"] if row else None,
                 "condition": row["condition"] if row else None,
-                "pop": row["pop"] if row else None,
+                "pop": (rest_pop if d == today else row["pop"]) if row else None,
             }
         )
 
@@ -459,7 +477,7 @@ def fetch(code: str, sgg: str | None = None) -> dict:
 
     pop_2d = max([td.get("pop", 0)] + [daily[d]["pop"] for d in (today + timedelta(days=1),) if d in daily])
     pop_3d = max([daily[d]["pop"] for d in daily] or [0])
-    rainy_now = ncst.get("PTY", "0") != "0" or td.get("pop", 0) >= 60
+    rainy_now = ncst.get("PTY", "0") != "0" or rest_pop >= 60
 
     out: dict = {
         "source": "기상청 · 에어코리아",
@@ -477,27 +495,27 @@ def fetch(code: str, sgg: str | None = None) -> dict:
 
     out["location"] = {"label": region["label"], "code": region["code"], "sgg": region["sgg"]}
     try:
-        out["air_quality"] = _air(region)
+        out["air_quality"] = f_air.result()
     except Exception:
         out["air_quality"] = {"pm10": "정보 없음", "pm25": "정보 없음"}
 
     life = []
-    for fn in (_uv, _sun, _pollen):
+    for f in f_life:
         try:
-            row = fn(now, region)
+            row = f.result()
             if row:
                 life.append(row)
         except Exception:
             pass
     try:
-        term = _next_term(today)
+        term = f_term.result()
         if term:
             life.append(term)
     except Exception:
         pass
     out["life"] = life
     try:
-        nh = _next_holiday(today)
+        nh = f_holiday.result()
         if nh:
             out["next_holiday"] = nh
     except Exception:
@@ -506,7 +524,7 @@ def fetch(code: str, sgg: str | None = None) -> dict:
     # ---- 오늘의 생활 지수(아이콘·누르면 설명) ----
     warning = {"supported": False, "items": []}
     try:
-        warning = _warning(now, region)
+        warning = f_warning.result()
     except Exception:
         warning = {"supported": region["code"] in WARNING_REGIONS, "items": [], "error": True}
 

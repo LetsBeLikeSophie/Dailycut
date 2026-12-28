@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'components.dart';
 import 'weather_icon.dart';
 
 /// 시간대별 날씨 가로 스크롤. 오늘 0시~모레 0시(1시간 간격)를 한 줄에 두고, 열 때 "지금" 칸이
@@ -27,7 +28,7 @@ class _HourlyStripState extends State<HourlyStrip> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_controller.hasClients) return;
         // "지금"이 두 번째 칸에 오게(앞쪽에 지난 시각이 있다는 게 보이도록) 한 칸 전부터 보여줌
-        final target = ((nowIndex - 1) * _cellW).clamp(0.0, _controller.position.maxScrollExtent);
+        final target = ((nowIndex - 1) * textScaled(context, _cellW)).clamp(0.0, _controller.position.maxScrollExtent);
         _controller.jumpTo(target);
       });
     }
@@ -56,12 +57,12 @@ class _HourlyStripState extends State<HourlyStrip> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          height: 116,
+          height: textScaled(context, 116),
           child: ListView.builder(
             controller: _controller,
             scrollDirection: Axis.horizontal,
             itemCount: widget.hours.length,
-            itemExtent: _cellW,
+            itemExtent: textScaled(context, _cellW),
             itemBuilder: (context, i) {
               final h = widget.hours[i];
               final isNow = h['is_now'] == true;
@@ -74,7 +75,7 @@ class _HourlyStripState extends State<HourlyStrip> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SizedBox(
-                      height: 16,
+                      height: textScaled(context, 16, fontSize: 11),
                       child: Text(
                         day ?? '',
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.ink),

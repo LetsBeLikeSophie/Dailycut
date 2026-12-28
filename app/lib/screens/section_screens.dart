@@ -61,7 +61,7 @@ class _SectionScreenState extends State<SectionScreen> {
           return ScreenSkeleton(section: widget.section);
         }
         if (snapshot.hasError) {
-          return Center(child: Text('불러오지 못했어요\n${snapshot.error}', textAlign: TextAlign.center));
+          return LoadError(onRetry: () => setState(() => _future = widget.fetch()));
         }
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),

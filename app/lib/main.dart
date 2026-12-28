@@ -139,9 +139,17 @@ class _RootShellState extends State<RootShell> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: RegionStore.instance,
-      builder: (context, _) => _scaffold(context),
+    // 2026-12-28: 생활·문화 같은 탭에서 뒤로 가기를 누르면 앱이 바로 꺼졌음 → 투데이로 먼저 돌아가고, 투데이에서 한 번 더 누르면 나감.
+    // 상세 시트는 위에 쌓인 화면이라 지금처럼 시트만 먼저 닫힘.
+    return PopScope(
+      canPop: _index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _select(0);
+      },
+      child: ListenableBuilder(
+        listenable: RegionStore.instance,
+        builder: (context, _) => _scaffold(context),
+      ),
     );
   }
 

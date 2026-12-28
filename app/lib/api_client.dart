@@ -152,7 +152,8 @@ class ApiClient {
         if (e.value != null) e.key: e.value!,
     };
     final uri = Uri.parse('$baseUrl$path').replace(queryParameters: q.isEmpty ? null : q);
-    final res = await http.get(uri);
+    // 연결만 되고 응답이 없으면 로딩 뼈대가 끝없이 돌았음(2026-12-28) → 90초 뒤엔 실패로 보고 "다시 시도"를 띄움
+    final res = await http.get(uri).timeout(const Duration(seconds: 90));
     if (res.statusCode != 200) {
       throw Exception('$path 응답 실패: ${res.statusCode}');
     }

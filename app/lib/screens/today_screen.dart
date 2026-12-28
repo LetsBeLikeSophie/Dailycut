@@ -75,12 +75,7 @@ class _TodayScreenState extends State<TodayScreen> {
           });
         }
         if (snapshot.hasError) {
-          return Center(
-            child: Text(
-              '불러오지 못했어요\n${snapshot.error}',
-              textAlign: TextAlign.center,
-            ),
-          );
+          return LoadError(onRetry: () => setState(_load));
         }
         final weather = snapshot.data!;
         final eyebrow = '오늘 · ${RegionStore.instance.label}';

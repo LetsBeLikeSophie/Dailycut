@@ -181,7 +181,7 @@ class _BenefitSheet extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(width: 88, child: Text(r[0], style: const TextStyle(fontSize: 13, color: AppColors.inkSoft))),
+                    SizedBox(width: textScaled(context, 88), child: Text(r[0], style: const TextStyle(fontSize: 13, color: AppColors.inkSoft))),
                     Expanded(child: Text(r[1], style: const TextStyle(fontSize: 16, height: 1.5))),
                   ],
                 ),

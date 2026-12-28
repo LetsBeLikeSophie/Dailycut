@@ -571,7 +571,10 @@ def _headline(w: dict) -> str:
     if "today" not in (w.get("live_keys") or []):
         return "오늘 한 줄 요약(스텁)"
     t = w["today"]
-    wet = any(h.get("pop", 0) >= 60 for h in w.get("hourly", [])[:4])
+    # 2026-12-28: 예전엔 hourly 앞 4칸(=0~3시, 이미 지난 시각)을 봐서 맑은 낮에도 우산을 권했음 → 오늘 남은 시간만
+    hourly = w.get("hourly", [])
+    now_date = next((h.get("date") for h in hourly if h.get("is_now")), None)
+    wet = any(h.get("pop", 0) >= 60 for h in hourly if h.get("date") == now_date and not h.get("is_past"))
     air_bad = w.get("air_quality", {}).get("pm25") in ("나쁨", "매우나쁨")
     tail = " · 우산을 챙기세요" if wet else (" · 마스크를 챙기세요" if air_bad else "")
     return f"오늘은 {t['condition']}, 낮 최고 {t['high']}°예요{tail}"
