@@ -106,10 +106,10 @@ class _LocalCurrencySectionState extends State<LocalCurrencySection> {
         }
         if (d == null) return _message(const LoadingNote(label: '불러오는 중이에요\n처음 보는 지역은 30초쯤 걸릴 수 있어요'));
         if (d['need_sgg'] == true) {
-          return _message(
-            const Text('시군구를 고르면 우리 동네 상품권 사용 현황을 보여 드려요.\n눌러서 지역 고르기', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.inkSoft, height: 1.6)),
-            onTap: () => showRegionPicker(context),
-          );
+          return _message(SggPrompt(text: '시군구를 고르면 우리 동네 상품권 사용 현황을 보여 드려요.', onTap: () => showRegionPicker(context)));
+        }
+        if (d['blocked'] == true) {
+          return _message(const Text('한국조폐공사 자료를 지금 받지 못하고 있어요.\n아래 상품권 사는 법은 그대로 볼 수 있어요', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.inkSoft, height: 1.6)), onTap: _reload);
         }
         if (d['live'] != true) {
           return _message(const Text('이 지역 정보를 불러오지 못했어요. 눌러서 다시 시도', style: TextStyle(fontSize: 13, color: AppColors.inkSoft)), onTap: _reload);

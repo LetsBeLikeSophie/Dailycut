@@ -122,10 +122,10 @@ def culture_detail(id: str):
 
 
 @app.get("/support")
-def support(sido: str | None = None, sgg: str | None = None, scope: str = "all", field: str | None = None, limit: int = 30):
+def support(sido: str | None = None, sgg: str | None = None, scope: str = "all", field: str | None = None, limit: int = 30, offset: int = 0):
     """정부 지원·혜택(행정안전부 공공서비스 정보). 지역(시도·시군구)만으로 거르고 개인 조건은 받지 않음.
     수집이 안 됐으면(키 미승인) live=False, items=[] — 화면은 섹션을 숨김(예시 데이터 없음)."""
-    return gov_support_src.query(sido, sgg, scope if scope in ("all", "local", "central") else "all", field, min(max(limit, 1), 60))
+    return gov_support_src.query(sido, sgg, scope if scope in ("all", "local", "central") else "all", field, min(max(limit, 1), 60), offset=offset)
 
 
 @app.get("/outing")
@@ -201,6 +201,8 @@ class SupportProfile(BaseModel):
     gender: str | None = None  # m | f
     income: int | None = None  # 1~5 기준중위소득 구간
     traits: list[str] = []
+    q: str = ""  # 찾는 말 — 접속 로그에 남지 않게 본문으로만 받음
+    offset: int = 0
 
 
 @app.post("/support/search")
@@ -208,7 +210,7 @@ def support_search(body: SupportProfile):
     """조건(나이·성별·소득구간·해당 특성)으로 좁힌 정부 지원. 조건은 이 요청에서만 쓰고 어디에도 남기지 않음."""
     scope = body.scope if body.scope in ("all", "local", "central") else "all"
     return gov_support_src.query(
-        body.sido, body.sgg, scope, None, 40, {"age": body.age, "gender": body.gender, "income": body.income, "traits": body.traits[:20]}
+        body.sido, body.sgg, scope, None, 40, {"age": body.age, "gender": body.gender, "income": body.income, "traits": body.traits[:20]}, body.q, body.offset
     )
 
 
@@ -353,7 +355,7 @@ def _mock_hourly(base_temp: int, hours: int = 8) -> list[dict]:
 def _mock_weekly(base_high: int, base_low: int, days: int = 6) -> list[dict]:
     rng = random.Random(2)
     weekday_names = ["월", "화", "수", "목", "금", "토", "일"]
-    today = date.today()
+    today = _kst.today()
     out = []
     for i in range(1, days + 1):
         d = today + timedelta(days=i)
@@ -420,7 +422,7 @@ def weather_route(sido: str | None = None, sgg: str | None = None):
 # TODO: price_history 테이블 + 매일 스냅샷 배치 (진짜 추이 그래프·인사이트용)
 def _mock_daily_series(item: str, base: int, days: int = 14) -> list[dict]:
     rng = random.Random(hash(item) % 10_000)
-    today = date.today()
+    today = _kst.today()
     values, v = [], float(base)
     for _ in range(days):
         v *= 1 + rng.uniform(-0.035, 0.035)
@@ -461,7 +463,7 @@ def market(sido: str | None = None, sgg: str | None = None):
     # 이번 달 1일부터 오늘까지의 일별 값만 보내고(미래 날짜는 비워둠), 지난주
     # 대비 계산용으로 7일 전 값(week_ago)을 따로 줌(월초엔 지난달 값이 필요해서).
     # 실데이터 연결 후엔 price_history에서 같은 모양으로 만들면 됨.
-    today_d = date.today()
+    today_d = _kst.today()
     full = _mock_daily_series("배추", 2650, days=today_d.day + 7)
     trend = full[-today_d.day:]
     week_ago = full[-8]["price"]
@@ -512,7 +514,7 @@ def market_route(sido: str | None = None, sgg: str | None = None):
     if extra and m.get("catalog") is not None:
         m = {**m, "catalog": [*m["catalog"], *extra]}
         if m.get("chart_items") is not None:  # 내 장바구니에 정육도 담을 수 있게(단위는 100g)
-            month_start = date.today().replace(day=1).isoformat()
+            month_start = _kst.today().replace(day=1).isoformat()
             m["chart_items"] = {**m["chart_items"], **livestock_src.chart_items(month_start)}
     return m
 

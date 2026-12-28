@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../theme.dart';
 
-/// 화면 안 큰 구역 전환(예: 문화 탭의 행사·전시 / 영화 / 음악): 상자 없이 글자만, 고른 것은 굵게 + 밑줄.
-/// 앱의 여백 많은 편집체 분위기에 맞춰 버튼 느낌을 뺌.
-class SegmentToggle extends StatefulWidget {
+/// 화면 안 큰 구역 전환(밑줄 탭). 2026-12-28: 예전엔 한 줄을 옆으로 밀게 했는데 "지역화폐·대출"이 화면 밖에 있어 있는 줄 몰랐음
+/// → 다 안 들어가면 다음 줄로 넘김(들어가면 그대로 한 줄).
+class SegmentToggle extends StatelessWidget {
   const SegmentToggle({super.key, required this.labels, required this.index, required this.onChanged});
 
   final List<String> labels;
@@ -14,90 +14,25 @@ class SegmentToggle extends StatefulWidget {
   final ValueChanged<int> onChanged;
 
   @override
-  State<SegmentToggle> createState() => _SegmentToggleState();
-}
-
-class _SegmentToggleState extends State<SegmentToggle> {
-  final _c = ScrollController();
-  bool _more = false; // 오른쪽에 더 있음
-  bool _checked = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _c.addListener(_check);
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  void _check() {
-    if (!_c.hasClients) return;
-    final more = _c.position.maxScrollExtent - _c.offset > 4;
-    if (more != _more && mounted) setState(() => _more = more);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final labels = widget.labels;
-    final index = widget.index;
-    if (!_checked) {
-      _checked = true; // 처음 그린 뒤 한 번만 확인(이후엔 스크롤할 때 listener가 확인)
-      WidgetsBinding.instance.addPostFrameCallback((_) => _check());
-    }
-    // 2026-10-16: 장소 탭처럼 구분이 6개면 폭을 넘어서 가로로 밀어 볼 수 있게 하고, 더 있다는 걸 오른쪽 끝 흐림+화살표로 알림(칸이 적으면 그대로 한 줄)
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 4),
-      child: Stack(
+      child: Wrap(
+        spacing: 22,
         children: [
-          SingleChildScrollView(
-            controller: _c,
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (var i = 0; i < labels.length; i++) ...[
-                  GestureDetector(
-                    onTap: () => widget.onChanged(i),
-                    behavior: HitTestBehavior.opaque,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Container(
-                        padding: const EdgeInsets.only(bottom: 3),
-                        decoration: BoxDecoration(
-                          border: Border(bottom: BorderSide(color: i == index ? AppColors.ink : Colors.transparent, width: 2)),
-                        ),
-                        child: Text(
-                          labels[i],
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: i == index ? FontWeight.w700 : FontWeight.w400,
-                            color: i == index ? AppColors.ink : AppColors.inkSoft,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (i < labels.length - 1) const SizedBox(width: 26),
-                ],
-              ],
-            ),
-          ),
-          if (_more)
-            Positioned(
-              right: 0,
-              top: 0,
-              bottom: 0,
-              child: IgnorePointer(
+          for (var i = 0; i < labels.length; i++)
+            GestureDetector(
+              onTap: () => onChanged(i),
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Container(
-                  width: 44,
-                  alignment: Alignment.centerRight,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(colors: [Color(0x00FFFFFF), AppColors.background], stops: [0, 0.7]),
+                  padding: const EdgeInsets.only(bottom: 3),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: i == index ? AppColors.ink : Colors.transparent, width: 2))),
+                  child: Text(
+                    labels[i],
+                    style: TextStyle(fontSize: 16, fontWeight: i == index ? FontWeight.w700 : FontWeight.w400, color: i == index ? AppColors.ink : AppColors.inkSoft),
                   ),
-                  child: const Icon(Icons.chevron_right, size: 18, color: AppColors.inkSoft),
                 ),
               ),
             ),

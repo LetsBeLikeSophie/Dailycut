@@ -50,8 +50,31 @@ def _prev_months(today) -> list[str]:
     return out
 
 
+_BLOCK_FOR = timedelta(minutes=30)
+_blocked_at: datetime | None = None  # 마지막으로 "접근이 불가능한 페이지"를 받은 때
+_warm_error: str | None = None  # 지난 미리 받기가 전부 실패했으면 그 이유 — /status에 보이게
+
+
+def _blocked() -> bool:
+    return _blocked_at is not None and datetime.now() - _blocked_at < _BLOCK_FOR
+
+
+def _get(url: str, params: dict, timeout: int = 60):
+    """2026-12-28: 조폐공사가 우리 서버에는 JSON 대신 "접근이 불가능한 페이지" HTML(200)을 돌려줬는데, 오류로 안 남고 계속 다시 불렀음 →
+    HTML이 오면 차단으로 보고 30분 동안 부르지 않음(docs/data-sources.md 맨 아래)."""
+    global _blocked_at
+    if _blocked():
+        raise RuntimeError("조폐공사 API 접근 차단")
+    r = _http.get(url, params, timeout=timeout)
+    if "text/html" in r.headers.get("content-type", ""):
+        _blocked_at = datetime.now()
+        raise RuntimeError("조폐공사 API 접근 차단")
+    _blocked_at = None
+    return r
+
+
 def _page(rgn: str, ym: str, page: int) -> dict:
-    return _http.get(
+    return _get(
         URL,
         {"page": page, "perPage": PAGE, "returnType": "JSON", "cond[usage_rgn_cd::EQ]": rgn, "cond[crtr_ym::EQ]": ym},
         timeout=60,
@@ -210,6 +233,8 @@ def get(sido: str | None, sgg: str | None = None) -> dict:
             return {**base, **_cache.cached("localcur", key, _TTL, lambda: _build(sido, sgg), shared=True, stale_min=_STALE_MIN)}
         except Exception:
             return {**base, "live": False}
+    if _blocked():
+        return {**base, "live": False, "blocked": True}
     failed = _failed.get(key)
     if failed and datetime.now() - failed < timedelta(minutes=5):
         return {**base, "live": False}  # 방금 실패한 지역은 5분 동안 다시 시도하지 않음
@@ -232,6 +257,8 @@ def _all_regions() -> list[tuple[str, str]]:
 
 
 def _warm_run() -> None:
+    global _warm_error
+    done, errors = 0, []
     try:
         stamps = store.cache_stamps("lc5:")
         now = datetime.now()
@@ -250,6 +277,8 @@ def _warm_run() -> None:
         stale.sort()
         todo = [(c, n, k) for _, c, n, k in stale] + missing[:_SEED_PER_RUN]
         for code, name, key in todo:
+            if _blocked():
+                break  # 차단된 동안 남은 지역을 계속 부르지 않음
             with _lock:
                 if key in _inflight:  # 방문자가 지금 받는 중이면 건너뜀
                     continue
@@ -258,23 +287,31 @@ def _warm_run() -> None:
                 store.save_cache(key, _build(code, name))
                 store.set_status("localcur", ok=True)
                 _failed.pop(key, None)
+                done += 1
             except Exception as e:
+                errors.append(f"{type(e).__name__}: {e}")
                 _failed[key] = datetime.now()
                 store.set_status("localcur", ok=False, error=f"{type(e).__name__}: {e}")
             finally:
                 with _lock:
                     _inflight.discard(key)
             time.sleep(1.5)  # 1코어급 서버와 공공 API에 숨 쉴 틈
+        if done:
+            _warm_error = None
+        elif errors:
+            _warm_error = errors[-1]
     finally:
         _warm_lock.release()
 
 
 def _warm() -> dict:
     """스케줄러(한 줄로 차례대로 도는 스레드)를 오래 붙잡지 않게 따로 스레드를 띄우고 바로 돌아옴. 이미 도는 중이면 아무것도 안 함."""
-    if _warm_lock.acquire(blocking=False):
+    started = _warm_lock.acquire(blocking=False)
+    if started:
         threading.Thread(target=_warm_run, daemon=True, name="localcur-warm").start()
-        return {"started": True}
-    return {"started": False}
+    if _warm_error:
+        raise RuntimeError(f"지난 미리 받기가 모두 실패: {_warm_error}")  # 성공으로만 기록돼 일주일 넘게 모르고 지났음(2026-12-28)
+    return {"started": started}
 
 
 jobs.register(jobs.Job(name="localcur_warm", run=_warm, env_keys=[_http.KEY_ENV], interval_min=360))
@@ -356,7 +393,7 @@ def stores(sido: str | None, sgg: str | None, q: str = "", cat: str = "", emd: s
             params["cond[emd_cd::EQ]"] = emd
         if q:
             params["cond[frcs_nm::LIKE]"] = q
-        d = _http.get(url, params, timeout=60).json()
+        d = _get(url, params).json()
         return kind, int(d.get("matchCount") or 0), d.get("data") or []
 
     items: list[dict] = []
@@ -373,7 +410,7 @@ def stores(sido: str | None, sgg: str | None, q: str = "", cat: str = "", emd: s
             more = more or match > page * per
             items.extend(_store_item(r, kind) for r in rows)
     if not ok:
-        return {"live": False}
+        return {"live": False, "blocked": _blocked()}
     seen: set[tuple[str, str]] = set()
     out = []
     for it in sorted(items, key=lambda x: x["name"]):  # 모바일·카드에 같이 올라온 가게는 한 번만
@@ -424,7 +461,7 @@ def paper(sido: str | None, sgg: str | None) -> dict:
         params = {"page": 1, "perPage": 1000, "returnType": "JSON", "cond[usage_rgn_cd::EQ]": code}
         if url == SALE_URL:
             params["cond[ntsl_yn::EQ]"] = "Y"
-        return url, (_http.get(url, params, timeout=60).json().get("data") or [])
+        return url, (_get(url, params).json().get("data") or [])
 
     sale: list[dict] = []
     stock: dict[str, dict[int, bool]] = {}

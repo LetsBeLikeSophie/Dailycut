@@ -103,14 +103,14 @@ Widget marketScreen(ApiClient api, Region region, BuildContext shellContext) => 
             source: _sourceLabel(data['source'] as String?, true),
           );
           listing = [
-            // 광고(2026-10-19): 위젯에서 들어온 사람이 먼저 보는 장바구니 지수·차트 바로 다음, 장보기 시세 앞 — 내용을 가리지 않는 자연스러운 경계
-            // (앱에서 ADMOB_BANNER_ID를 빌드에 줬을 때만 보임)
-            const AdSlot(),
             ShoppingCatalog(
               catalog: catalogRaw.cast<Map<String, dynamic>>(),
               guide: (data['guide'] as Map<String, dynamic>?) ?? const {},
               asOf: data['as_of'] as String?,
             ),
+            // 광고: 시세 목록 다음. 2026-12-28까지는 목록 앞이라 작은 폰에서는 첫 화면에 가격이 하나도 안 보였음
+            // (앱에서 ADMOB_BANNER_ID를 빌드에 줬을 때만 보임)
+            const AdSlot(),
           ];
         } else {
           // 예시 데이터(서버에 키가 없을 때): 예전 화면

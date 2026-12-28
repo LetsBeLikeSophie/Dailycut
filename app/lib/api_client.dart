@@ -69,12 +69,12 @@ class ApiClient {
   Future<Map<String, dynamic>> market({String? sido, String? sgg}) => _memoGet('market/$sido/$sgg', _min10, () => _getJson('/market', {'sido': sido, 'sgg': sgg}));
   Future<Map<String, dynamic>> culture({String? sido, String? sgg}) => _memoGet('culture/$sido/$sgg', _min5, () => _getJson('/culture', {'sido': sido, 'sgg': sgg}));
   Future<Map<String, dynamic>> regions() => _memoGet('regions', const Duration(days: 1), () => _getJson('/regions'));
-  Future<Map<String, dynamic>> support({String? sido, String? sgg, String scope = 'all'}) =>
-      _memoGet('support/$sido/$sgg/$scope', _min10, () => _getJson('/support', {'sido': sido, 'sgg': sgg, 'scope': scope}));
+  Future<Map<String, dynamic>> support({String? sido, String? sgg, String scope = 'all', int offset = 0}) => _memoGet(
+      'support/$sido/$sgg/$scope/$offset', _min10, () => _getJson('/support', {'sido': sido, 'sgg': sgg, 'scope': scope, if (offset > 0) 'offset': '$offset'}));
 
-  /// "내 조건"으로 좁힌 정부 지원. 조건은 본문(POST)으로만 보냄 — 주소창 쿼리에 넣으면 서버 접속 로그에 남기 때문.
-  Future<Map<String, dynamic>> supportSearch({String? sido, String? sgg, String scope = 'all', required Map<String, dynamic> profile}) {
-    final body = jsonEncode({'sido': sido, 'sgg': sgg, 'scope': scope, ...profile});
+  /// "내 조건"이나 찾는 말로 좁힌 정부 지원. 조건·찾는 말은 본문(POST)으로만 보냄 — 주소창 쿼리에 넣으면 서버 접속 로그에 남기 때문.
+  Future<Map<String, dynamic>> supportSearch({String? sido, String? sgg, String scope = 'all', required Map<String, dynamic> profile, String q = '', int offset = 0}) {
+    final body = jsonEncode({'sido': sido, 'sgg': sgg, 'scope': scope, ...profile, if (q.isNotEmpty) 'q': q, if (offset > 0) 'offset': offset});
     return _memoGet('support-search/$body', _min10, () async {
       final res = await http.post(
         Uri.parse('$baseUrl/support/search'),

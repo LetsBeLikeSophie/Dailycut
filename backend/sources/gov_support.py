@@ -284,7 +284,14 @@ def _pools(sido: str | None, sgg: str | None, allitems: list[dict]):
     return out
 
 
-def query(sido: str | None, sgg: str | None, scope: str = "all", field: str | None = None, limit: int = 30, profile: dict | None = None) -> dict:
+def _search(pool: list[dict], q: str) -> list[dict]:
+    """이름·요약·내용·대상·기관에 입력한 낱말이 모두 들어 있는 것. 2026-12-28: 3,000건이 넘는데 앞의 30건만 볼 수 있고 찾을 방법이 없었음."""
+    words = q.lower().split()[:5]
+    return [i for i in pool if all(w in f"{i['name']} {i['summary']} {i['support']} {i['target']} {i['org']}".lower() for w in words)]
+
+
+def query(sido: str | None, sgg: str | None, scope: str = "all", field: str | None = None, limit: int = 30, profile: dict | None = None,
+          q: str = "", offset: int = 0) -> dict:
     """지역(시도·시군구)과 구분으로 거른 지원 서비스. scope: all | local(우리 지역) | central(중앙부처).
     수집이 안 됐으면(키 미승인 등) live=False, items=[] — 화면은 섹션을 숨김."""
     allitems = _items()
@@ -298,6 +305,10 @@ def query(sido: str | None, sgg: str | None, scope: str = "all", field: str | No
     unfiltered = len(pool)
     if prof:
         pool = [i for i in pool if _matches(i.get("c"), prof)]
+    q = (q or "").strip()[:40]
+    if q:
+        pool = _search(pool, q)
+    limit, offset = max(1, min(limit, 100)), max(0, offset)
     # 우리 시군구 → 우리 시도 → 중앙부처 순, 같은 묶음 안에서는 조회수 순
     def tier(i: dict) -> int:
         if id(i) not in local_ids:
@@ -314,7 +325,8 @@ def query(sido: str | None, sgg: str | None, scope: str = "all", field: str | No
         "unfiltered_total": unfiltered,
         "filtered": bool(prof),
         "local_count": len(local),
-        "items": [{**{k: v for k, v in i.items() if k != "c"}, **_dday(i)} for i in pool[:limit]],
+        "items": [{**{k: v for k, v in i.items() if k != "c"}, **_dday(i)} for i in pool[offset:offset + limit]],
+        "offset": offset,
         "fields": top_fields,
         "region": region,
     }

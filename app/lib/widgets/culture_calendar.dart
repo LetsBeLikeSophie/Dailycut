@@ -16,8 +16,14 @@ String _md(String iso) {
 
 String periodText(Map<String, dynamic> e) {
   final s = e['start'] as String, en = e['end'] as String;
-  return s == en ? _md(s) : '${_md(s)}~${_md(en)}';
+  if (s == en) return _md(s);
+  // 해를 넘기는 행사는 연도까지(2022년부터 하는 공연이 "3.5~12.31"로 보였음, 2026-12-28)
+  final a = DateTime.parse(s).year, b = DateTime.parse(en).year;
+  return a == b ? '${_md(s)}~${_md(en)}' : '$a.${_md(s)}~$b.${_md(en)}';
 }
+
+/// 한 달 안에 끝나는 행사인지. 달력 점과 날짜 목록 순서에 씀 — 몇 달·몇 년씩 하는 공연까지 점을 찍으면 모든 날짜에 네 색이 다 찍혔음(2026-12-28).
+bool isShortEvent(Map<String, dynamic> e) => DateTime.parse(e['end'] as String).difference(DateTime.parse(e['start'] as String)).inDays <= 31;
 
 /// 행사 종류(서버 kind: 축제 / 전시 / 연극 / 뮤지컬·오페라 / 음악·콘서트 / 교육·체험 …)를 4묶음으로.
 /// 알약·아이콘·달력 점의 색이 이 묶음을 따라가서, 한눈에 종류를 구분함.
@@ -86,7 +92,9 @@ class _CultureCalendarState extends State<CultureCalendar> {
 
   List<Map<String, dynamic>> _on(DateTime d) {
     final k = _iso(d);
-    return _filtered.where((e) => (e['start'] as String).compareTo(k) <= 0 && (e['end'] as String).compareTo(k) >= 0).toList();
+    final on = _filtered.where((e) => (e['start'] as String).compareTo(k) <= 0 && (e['end'] as String).compareTo(k) >= 0).toList();
+    // 한 달 안에 끝나는 행사를 먼저(오래 하는 공연은 언제든 볼 수 있어서 뒤로). 각 묶음 안의 순서는 서버가 준 그대로
+    return [...on.where(isShortEvent), ...on.where((e) => !isShortEvent(e))];
   }
 
   List<Map<String, dynamic>> get _filtered =>
@@ -218,7 +226,7 @@ class _CultureCalendarState extends State<CultureCalendar> {
           spacing: 12,
           runSpacing: 4,
           children: [
-            const Text('날짜 아래 점 =', style: TextStyle(fontSize: 11, color: AppColors.inkSoft)),
+            const Text('점 = 한 달 안에 끝나는 행사', style: TextStyle(fontSize: 11, color: AppColors.inkSoft)),
             for (final k in _kinds.where((k) => k != '전체'))
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -257,8 +265,8 @@ class _CultureCalendarState extends State<CultureCalendar> {
     final evs = _on(d);
     final selected = d == _selected;
     final isToday = d == today;
-    // 점 = 그날 열리는 행사의 종류별 색(축제·전시·공연·체험) — 개수가 아니라 "무슨 종류가 있는지"를 보여줌
-    final groups = [for (final g in const ['축제', '전시', '공연', '체험', '기타']) if (evs.any((e) => kindGroup(e['kind'] as String) == g)) g];
+    // 점 = 그날 열리는 행사 중 한 달 안에 끝나는 것의 종류별 색(축제·전시·공연·체험) — 개수가 아니라 "무슨 종류가 있는지"를 보여줌
+    final groups = [for (final g in const ['축제', '전시', '공연', '체험', '기타']) if (evs.any((e) => isShortEvent(e) && kindGroup(e['kind'] as String) == g)) g];
     final dots = groups.length.clamp(0, 4);
     return GestureDetector(
       onTap: () => setState(() {

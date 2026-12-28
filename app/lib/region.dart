@@ -51,10 +51,11 @@ const kSidos = <Region>[
 
 /// 서버(/regions)가 주는 시도 안 시군구 하나(별칭: 성남시 ← 분당구).
 class SigunguNode {
-  const SigunguNode(this.name, this.aliases);
+  const SigunguNode(this.name, this.aliases, [this.dongs = const []]);
 
   final String name;
   final List<String> aliases;
+  final List<String> dongs; // 법정동 이름(동 이름으로 찾기용)
 }
 
 /// 현재 지역과 정한 방법(saved: 고르거나 내 위치로 찾아 저장한 지역, default: 아직 안 정해서 기본 서울).
@@ -154,7 +155,7 @@ class RegionStore extends ChangeNotifier {
     for (final s in (res['regions'] as List).cast<Map<String, dynamic>>()) {
       out[s['code'] as String] = [
         for (final g in (s['sigungu'] as List).cast<Map<String, dynamic>>())
-          SigunguNode(g['name'] as String, (g['aliases'] as List).cast<String>()),
+          SigunguNode(g['name'] as String, (g['aliases'] as List).cast<String>(), ((g['dongs'] as List?) ?? const []).cast<String>()),
       ];
     }
     return _tree = out;
@@ -253,7 +254,7 @@ class _RegionSheetState extends State<_RegionSheet> {
               onChanged: (v) => setState(() => _query = v.trim()),
               style: const TextStyle(fontSize: 16),
               decoration: InputDecoration(
-                hintText: '시군구 이름으로 찾기 (예: 분당, 해운대)',
+                hintText: '동·시군구 이름으로 찾기 (예: 역삼, 분당)',
                 hintStyle: const TextStyle(fontSize: 13, color: AppColors.inkSoft),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -278,7 +279,7 @@ class _RegionSheetState extends State<_RegionSheet> {
     );
   }
 
-  /// 검색 결과: 모든 시도의 시군구 이름·별칭에서 찾음.
+  /// 검색 결과: 모든 시도의 시군구 이름·별칭·동 이름에서 찾음(동 이름은 두 글자부터).
   Widget _results(Map<String, List<SigunguNode>> tree) {
     final hits = <(Region, String?)>[];
     for (final sido in kSidos) {
@@ -286,11 +287,14 @@ class _RegionSheetState extends State<_RegionSheet> {
         final alias = g.aliases.where((a) => a.contains(_query)).toList();
         if (g.name.contains(_query) || alias.isNotEmpty) {
           hits.add((sido.withSgg(g.name), alias.isEmpty ? null : alias.first));
+        } else if (_query.length >= 2) {
+          final dong = g.dongs.where((d) => d.startsWith(_query)).toList();
+          if (dong.isNotEmpty) hits.add((sido.withSgg(g.name), dong.first));
         }
       }
     }
     if (hits.isEmpty) {
-      return const EmptyNote('찾는 지역이 없어요. 시도를 직접 골라보세요.', vertical: 24);
+      return const EmptyNote('찾는 지역이 없어요.\n시군구 이름으로 찾거나 "현재 위치로 찾기"를 눌러 주세요', vertical: 24);
     }
     return ListView(
       shrinkWrap: true,

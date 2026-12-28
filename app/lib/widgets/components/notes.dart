@@ -260,3 +260,22 @@ class _LoadErrorState extends State<LoadError> {
     );
   }
 }
+
+/// "시도 전체"에서는 보여 줄 수 없는 화면(전월세·지역화폐). 2026-12-28: 작은 회색 글씨뿐이라 빈 화면처럼 보였음 → 고르기 버튼.
+class SggPrompt extends StatelessWidget {
+  const SggPrompt({super.key, required this.text, required this.onTap});
+
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, height: 1.6)),
+        const SizedBox(height: 16),
+        ActionButton(label: '시군구 고르기', filled: true, expand: false, onTap: onTap),
+      ],
+    );
+  }
+}

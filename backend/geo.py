@@ -244,9 +244,17 @@ def place(sido: str | None, sgg: str | None = None) -> dict:
     }
 
 
+@_lru(maxsize=1)
+def _dongs() -> dict:
+    """"시도코드 시군구" → 법정동 이름들(data/dongs.json, tools/build_dongs.py). 없으면 동 이름 검색만 안 됨."""
+    path = _REGIONS_JSON.parent / "dongs.json"
+    return _json.loads(path.read_text(encoding="utf-8"))["dongs"] if path.exists() else {}
+
+
 def regions_tree() -> list[dict]:
-    """/regions용: 시도 → 시군구 이름 목록."""
+    """/regions용: 시도 → 시군구 이름 목록(동 이름으로도 찾을 수 있게 dongs를 같이 줌)."""
+    dongs = _dongs()
     return [
-        {"code": s["code"], "name": s["name"], "sigungu": [{"name": g["name"], "aliases": g.get("aliases", [])} for g in s["sigungu"]]}
+        {"code": s["code"], "name": s["name"], "sigungu": [{"name": g["name"], "aliases": g.get("aliases", []), "dongs": dongs.get(f"{s['code']} {g['name']}", [])} for g in s["sigungu"]]}
         for s in _tree()["sidos"]
     ]

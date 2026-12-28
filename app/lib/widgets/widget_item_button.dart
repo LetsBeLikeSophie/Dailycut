@@ -37,6 +37,7 @@ class _WidgetItemButtonState extends State<WidgetItemButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (!WidgetBridge.supported) return const SizedBox.shrink(); // 웹·iOS에는 홈 화면 위젯이 없는데 버튼이 보였음(2026-12-28)
     final other = _current != null && !_picked;
     return Padding(
       padding: const EdgeInsets.only(top: 16),

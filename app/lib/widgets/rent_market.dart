@@ -67,10 +67,7 @@ class _RentMarketSectionState extends State<RentMarketSection> {
         }
         if (d == null) return _message(const LoadingNote());
         if (d['need_sgg'] == true) {
-          return _message(
-            const Text('시군구를 고르면 우리 동네 전월세 시세를 보여 드려요.\n눌러서 지역 고르기', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.inkSoft, height: 1.6)),
-            onTap: () => showRegionPicker(context),
-          );
+          return _message(SggPrompt(text: '시군구를 고르면 우리 동네 전월세 시세를 보여 드려요.', onTap: () => showRegionPicker(context)));
         }
         if (d['live'] != true) {
           return _message(const Text('이 지역 시세를 불러오지 못했어요. 눌러서 다시 시도', style: TextStyle(fontSize: 13, color: AppColors.inkSoft)), onTap: _reload);

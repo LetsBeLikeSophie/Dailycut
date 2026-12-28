@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'boot.dart';
@@ -35,10 +36,21 @@ class DailyCutApp extends StatelessWidget {
       title: '데일리컷',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      // 2026-12-28: PC 브라우저에서는 화면이 양옆으로 길게 늘어났음 → 웹은 폰 너비만 쓰고 가운데에(시트·창도 같이)
+      builder: (context, child) {
+        if (!kIsWeb || MediaQuery.sizeOf(context).width <= _webWidth) return child!;
+        final data = MediaQuery.of(context);
+        return ColoredBox(
+          color: AppColors.hair,
+          child: Center(child: SizedBox(width: _webWidth, child: MediaQuery(data: data.copyWith(size: Size(_webWidth, data.size.height)), child: child!))),
+        );
+      },
       home: const RootShell(),
     );
   }
 }
+
+const double _webWidth = 560;
 
 class RootShell extends StatefulWidget {
   const RootShell({super.key});

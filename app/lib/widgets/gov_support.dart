@@ -17,11 +17,11 @@ class GovSupportSection extends StatefulWidget {
   final ApiClient api;
 
   // 같은 조건의 요청은 ApiClient가 10분 동안 다시 보내지 않음 — 구역 전환·탭 이동 때 빈 화면 없이 바로 보임.
-  static Future<Map<String, dynamic>> fetch(ApiClient api, Region region, String scope, SupportProfile prof) {
+  static Future<Map<String, dynamic>> fetch(ApiClient api, Region region, String scope, SupportProfile prof, {String q = '', int offset = 0}) {
     final body = prof.isSet ? prof.toRequest() : null;
-    return body == null
-        ? api.support(sido: region.code, sgg: region.sgg, scope: scope)
-        : api.supportSearch(sido: region.code, sgg: region.sgg, scope: scope, profile: body);
+    return body == null && q.isEmpty
+        ? api.support(sido: region.code, sgg: region.sgg, scope: scope, offset: offset)
+        : api.supportSearch(sido: region.code, sgg: region.sgg, scope: scope, profile: body ?? const {}, q: q, offset: offset);
   }
 
   /// 머니 탭이 열릴 때 미리 받아 둠(혜택 구역을 눌렀을 때 바로 보이게).
@@ -37,12 +37,20 @@ class GovSupportSection extends StatefulWidget {
 
 class _GovSupportSectionState extends State<GovSupportSection> {
   String _scope = 'all'; // all | local | central
+  // 2026-12-28: 3,000건이 넘는데 앞의 30건만 볼 수 있었음 → 찾기 + "더 보기"로 이어 받기
+  static const _step = 20;
+  final _search = TextEditingController();
+  String _q = '';
+  int _shown = kListLimit;
+  final List<Map<String, dynamic>> _more = []; // 첫 응답 뒤에 이어 받은 것
+  bool _loadingMore = false;
+  int _generation = 0; // 조건이 바뀐 뒤 도착한 예전 "더 보기" 응답을 버림
   late Future<Map<String, dynamic>> _future = _load();
 
   Region get _region => RegionStore.instance.current;
   SupportProfile get _prof => SupportProfile.instance;
 
-  Future<Map<String, dynamic>> _load() => GovSupportSection.fetch(widget.api, _region, _scope, _prof);
+  Future<Map<String, dynamic>> _load() => GovSupportSection.fetch(widget.api, _region, _scope, _prof, q: _q);
 
   @override
   void initState() {
@@ -56,12 +64,76 @@ class _GovSupportSectionState extends State<GovSupportSection> {
   void dispose() {
     RegionStore.instance.removeListener(_reload);
     _prof.removeListener(_reload);
+    _search.dispose();
     super.dispose();
   }
 
   void _reload() {
-    if (mounted) setState(() => _future = _load());
+    if (!mounted) return;
+    setState(() {
+      _generation++;
+      _shown = kListLimit;
+      _more.clear();
+      _loadingMore = false;
+      _future = _load();
+    });
   }
+
+  void _submit(String text) {
+    final q = text.trim();
+    if (q == _q) return;
+    _q = q;
+    if (q.isNotEmpty) Analytics.instance.track('life_open', 'support'); // 찾는 말은 통계에도 보내지 않음
+    _reload();
+  }
+
+  Future<void> _showMore(int loaded, int total) async {
+    final next = _shown + _step;
+    if (next > loaded && loaded < total) {
+      if (_loadingMore) return;
+      final generation = _generation;
+      setState(() => _loadingMore = true);
+      try {
+        final d = await GovSupportSection.fetch(widget.api, _region, _scope, _prof, q: _q, offset: loaded);
+        if (!mounted || generation != _generation) return;
+        _more.addAll((d['items'] as List).cast<Map<String, dynamic>>());
+      } catch (_) {
+        if (mounted && generation == _generation) setState(() => _loadingMore = false);
+        return; // 버튼이 그대로라 다시 누르면 됨
+      }
+    }
+    setState(() {
+      _shown = next;
+      _loadingMore = false;
+    });
+  }
+
+  Widget _searchField() => TextField(
+        controller: _search,
+        textInputAction: TextInputAction.search,
+        onSubmitted: _submit,
+        style: const TextStyle(fontSize: 16),
+        decoration: InputDecoration(
+          hintText: '혜택 찾기 (예: 청년 월세, 출산)',
+          hintStyle: const TextStyle(fontSize: 13, color: AppColors.inkSoft),
+          prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.inkSoft),
+          suffixIcon: _q.isEmpty
+              ? null
+              : GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    _search.clear();
+                    _submit('');
+                  },
+                  child: const Icon(Icons.close, size: 18, color: AppColors.inkSoft),
+                ),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.line)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.line)),
+        ),
+      );
+
 
   Widget _message(Widget child, {VoidCallback? onTap}) => ListSection(
         title: '정부 지원·혜택',
@@ -92,7 +164,8 @@ class _GovSupportSectionState extends State<GovSupportSection> {
             const LoadingNote(label: '지원 정보를 불러오는 중이에요'),
           );
         }
-        final items = (d['items'] as List).cast<Map<String, dynamic>>();
+        final items = [...(d['items'] as List).cast<Map<String, dynamic>>(), ..._more];
+        final total = (d['total'] as num?)?.toInt() ?? items.length;
         final set = _prof.isSet;
         return ListSection(
           title: '정부 지원·혜택',
@@ -112,7 +185,9 @@ class _GovSupportSectionState extends State<GovSupportSection> {
             ),
           ),
           children: [
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
+            _searchField(),
+            const SizedBox(height: 14),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -148,12 +223,18 @@ class _GovSupportSectionState extends State<GovSupportSection> {
             ],
             const SizedBox(height: 14),
             Container(height: 1, color: AppColors.hair),
+            if (_q.isNotEmpty && items.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text('"$_q" $total건', style: const TextStyle(fontSize: 13, color: AppColors.inkSoft)),
+              ),
             if (items.isEmpty)
-              const EmptyNote('맞는 지원이 없어요. 조건을 조금 넓혀 보세요.', vertical: 40),
-            ExpandableList(
-              key: ValueKey('$_scope/${_prof.summary}'),
-              children: [for (final it in items) _line(context, it)],
-            ),
+              EmptyNote(_q.isEmpty ? '맞는 지원이 없어요. 조건을 조금 넓혀 보세요.' : '"$_q"에 맞는 지원이 없어요.\n더 짧은 낱말로 찾아보세요', vertical: 40),
+            for (final it in items.take(_shown)) _line(context, it),
+            if (_loadingMore)
+              const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Center(child: LoadingNote(label: null)))
+            else if (_shown < total)
+              ShowMoreButton(count: total - _shown < _step ? total - _shown : _step, onTap: () => _showMore(items.length, total)),
           ],
         );
       },

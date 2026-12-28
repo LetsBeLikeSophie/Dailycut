@@ -6,6 +6,7 @@ import '../api_client.dart';
 import '../boot.dart';
 import '../region.dart';
 import '../theme.dart';
+import '../widgets/briefing.dart';
 import '../widgets/components.dart';
 import '../widgets/hourly_strip.dart';
 import '../widgets/life_index.dart';
@@ -163,6 +164,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     ),
                   ),
                 ],
+                const BriefingEntry(),
               ],
             ),
             SavedRegionsToday(api: widget.api, current: widget.region),
