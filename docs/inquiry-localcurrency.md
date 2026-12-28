@@ -1,6 +1,6 @@
 # 지역사랑상품권 API 접근 차단 문의 (2026-12-28 작성, 보내는 건 직접)
 
-보낼 곳: 공공데이터포털(data.go.kr) → 해당 데이터 상세 페이지의 "오류신고 및 문의", 또는 한국조폐공사 담당 부서.
+보낼 곳: https://www.data.go.kr/data/15149767/openapi.do 의 "오류신고 및 문의", 또는 한국조폐공사 지역화폐운영부 042-870-1480.
 
 ---
 
@@ -12,7 +12,8 @@
 
 - 해당 API (B190001): localGiftsKsciPaymentV1/paymentsV1, mobileFranchisesV4/mobileV4, cardFranchisesV4/cardV4, paperSale/v2/saleV2, paperStock/v2/stockV2
 - 호출 서버 IP: 168.110.25.49 (일본 도쿄 리전)
-- 확인 시각: 2026-12-28 14:39 (한국 시간)
+- 새 결제정보 API(localGiftsPaymentV3/paymentsV3)도 서버에서는 같은 화면이 나옵니다.
+- 확인 시각: 2026-12-28 17시 무렵 (한국 시간)
 - 같은 인증키로 국내의 다른 PC에서 호출하면 정상(JSON) 응답입니다.
 - 인증키 없이 서버에서 호출하면 정상적인 인증 오류(SERVICE_KEY_IS_NULL)가 돌아옵니다.
 
