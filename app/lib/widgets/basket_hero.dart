@@ -75,7 +75,7 @@ class _BasketHeroState extends State<BasketHero> {
     final double value;
     final double? weekRatio; // 지난주 대비 비율(현재/지난주)
     final List<ChartPoint> points;
-    final String sub;
+    final List<String> note; // 지난주 대비 옆 ⓘ에 보이는 설명
 
     if (isTotal) {
       label = usingDefault ? '대표 장바구니' : '장바구니';
@@ -96,9 +96,11 @@ class _BasketHeroState extends State<BasketHero> {
         for (final d in perDay.keys)
           if (perDay[d]!.length == names.length) d: perDay[d]!.values.fold<double>(0, (a, b) => a + b),
       });
-      sub = usingDefault
-          ? '대표 ${names.length}품목 합계(1개·100g 기준, 쌀은 20kg) · 아래 장보기 시세에서 담으면 내 장바구니로 바뀌어요'
-          : '담은 ${names.length}품목 합계(1개·100g 기준, 쌀은 20kg)';
+      note = [
+        '${usingDefault ? '대표' : '담은'} ${names.length}품목을 합친 값이에요.',
+        '1개·100g 기준(쌀은 20kg)',
+        if (usingDefault) '품목을 담으면 내 장바구니로 바뀌어요',
+      ];
     } else {
       final n = names[page - 1];
       final it = widget.chartItems[n] as Map<String, dynamic>;
@@ -107,7 +109,7 @@ class _BasketHeroState extends State<BasketHero> {
       final w = (it['week_ago'] as num?)?.toDouble();
       weekRatio = w == null ? null : value / w;
       points = _points({for (final e in (it['series'] as List).cast<Map<String, dynamic>>()) e['date'] as String: (e['price'] as num).toDouble()});
-      sub = '$n 소매가 평균 · ${it['unit']}';
+      note = ['$n 소매가 평균 · ${it['unit']}'];
     }
 
     final pct = weekRatio == null ? null : (weekRatio - 1) * 100;
@@ -138,7 +140,7 @@ class _BasketHeroState extends State<BasketHero> {
         Row(
           children: [
             Text(deltaText, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: changeColor(changeKey))),
-            InfoIconButton(title: '이 숫자는', lines: [sub]),
+            InfoIconButton(title: '이 숫자는', lines: note),
           ],
         ),
         const SizedBox(height: 14),

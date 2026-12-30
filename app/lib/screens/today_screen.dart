@@ -98,7 +98,7 @@ class _TodayScreenState extends State<TodayScreen> {
         final indexes = (weather['indexes'] as List?)
             ?.cast<Map<String, dynamic>>();
 
-        return ListView(
+        return SectionScope(section: Section.weather, child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
           children: [
             if (waiting) const LinearProgressIndicator(minHeight: 2, color: AppColors.ink, backgroundColor: AppColors.hair),
@@ -262,7 +262,7 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
             const OfficialSourceLinks(section: Section.weather),
           ],
-        );
+        ));
       },
     );
   }

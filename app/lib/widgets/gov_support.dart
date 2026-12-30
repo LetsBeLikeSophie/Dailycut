@@ -169,7 +169,7 @@ class _GovSupportSectionState extends State<GovSupportSection> {
         final set = _prof.isSet;
         return ListSection(
           title: '정부 지원·혜택',
-          info: const InfoIconButton(title: '안내', lines: ['받을 수 있는지는 대상·조건을 확인하고 해당 기관에 문의해 주세요.']),
+          info: const InfoIconButton(title: '안내', lines: ['받을 수 있는지는 대상·조건을 확인하고\n해당 기관에 문의해 주세요.']),
           action: GestureDetector(
             onTap: () => showSupportProfileSheet(context),
             behavior: HitTestBehavior.opaque,

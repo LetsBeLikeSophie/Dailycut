@@ -63,9 +63,12 @@ class _SectionScreenState extends State<SectionScreen> {
         if (snapshot.hasError) {
           return LoadError(onRetry: () => setState(() => _future = widget.fetch()));
         }
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-          children: [...widget.contentBuilder(context, snapshot.data!), ?widget.footer],
+        return SectionScope(
+          section: widget.section,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+            children: [...widget.contentBuilder(context, snapshot.data!), ?widget.footer],
+          ),
         );
       },
     );

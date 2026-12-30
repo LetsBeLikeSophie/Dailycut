@@ -52,9 +52,9 @@ class _BenefitFeedState extends State<BenefitFeed> {
       };
 
   String get _footnote => switch (widget.kind) {
-        BenefitKind.apply => '접수 기간과 자격은 공고문이 기준이에요. 청약홈에서 꼭 확인해 주세요.',
-        BenefitKind.rent => '접수 기간과 자격은 공고문이 기준이에요. 공고 페이지에서 꼭 확인해 주세요.',
-        BenefitKind.loan => '금리·한도는 대출 심사 결과에 따라 달라질 수 있어요. 취급 기관에 문의해 주세요.',
+        BenefitKind.apply => '접수 기간과 자격은 공고문이 기준이에요.\n청약홈에서 꼭 확인해 주세요.',
+        BenefitKind.rent => '접수 기간과 자격은 공고문이 기준이에요.\n공고 페이지에서 꼭 확인해 주세요.',
+        BenefitKind.loan => '금리·한도는 대출 심사 결과에 따라 달라질 수 있어요.\n취급 기관에 문의해 주세요.',
       };
 
   Widget _message(Widget child, {VoidCallback? onTap}) => ListSection(
